@@ -796,7 +796,7 @@ export function InvoiceDetailClient({
                   </div>
                 )
               ) : (
-                <div className="p-2xl text-center max-w-xs flex flex-col items-center gap-sm">
+                <div className="p-2xl text-center max-w-[20rem] flex flex-col items-center gap-sm">
                   <FileText className="h-10 w-10 text-outline" />
                   <p className="text-title-md text-on-surface">
                     Dokument ni priložen
@@ -1165,7 +1165,7 @@ export function InvoiceDetailClient({
         >
           <form
             onSubmit={handleRejectSubmit}
-            className="w-full max-w-md rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-lg"
+            className="w-full max-w-[28rem] rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-lg"
           >
             <h3 id="reject-title" className="text-headline-md text-on-surface">
               Zavrni prejeti račun
@@ -1209,7 +1209,7 @@ export function InvoiceDetailClient({
           aria-labelledby="delete-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 p-lg"
         >
-          <div className="w-full max-w-md rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-lg">
+          <div className="w-full max-w-[28rem] rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-lg">
             <h3 id="delete-title" className="text-headline-md text-on-surface">
               Trajni izbris računa
             </h3>

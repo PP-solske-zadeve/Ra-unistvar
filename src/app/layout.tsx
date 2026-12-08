@@ -10,7 +10,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RačuniAvto — Avtomatizacija prejetih računov",
+  title: "Avtomatski Računi — Avtomatizacija prejetih računov",
   description:
     "Poslovno orodje za zajem, OCR obdelavo, potrjevanje in izvoz prejetih računov.",
 };

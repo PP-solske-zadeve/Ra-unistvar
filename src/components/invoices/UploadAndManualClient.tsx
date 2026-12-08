@@ -535,7 +535,7 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
                       </p>
 
                       {(item.status === "uploading" || item.status === "ocr_processing") && (
-                        <div className="mt-xs h-2 w-full max-w-md rounded-[4px] bg-surface-container overflow-hidden">
+                        <div className="mt-xs h-2 w-full max-w-[28rem] rounded-[4px] bg-surface-container overflow-hidden">
                           <div
                             className="h-full bg-primary transition-all duration-150"
                             style={{ width: `${item.progress}%` }}

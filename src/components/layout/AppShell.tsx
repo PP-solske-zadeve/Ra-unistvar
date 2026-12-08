@@ -50,7 +50,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-title-md text-on-surface truncate">
-                RačuniAvto
+                Avtomatski Računi
               </span>
               <span className="text-label-md text-on-surface-variant truncate">
                 Prejeti računi
@@ -110,7 +110,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
           </div>
           <div className="flex flex-col min-w-0">
             <span className="text-headline-sm text-on-surface truncate">
-              RačuniAvto
+              Avtomatski Računi
             </span>
             <span className="text-label-md text-on-surface-variant truncate">
               {userEmail}

@@ -1,4 +1,4 @@
-# RačuniAvto
+# Avtomatski Računi
 
 Spletna poslovna aplikacija za avtomatizacijo zajema, preverjanja, potrjevanja in izvoza prejetih računov.
 
@@ -6,7 +6,7 @@ Spletna poslovna aplikacija za avtomatizacijo zajema, preverjanja, potrjevanja i
 
 ## 1. Namen aplikacije
 
-**RačuniAvto** je zasnovan za podjetja in računovodske pisarne, ki želijo poenostaviti obdelavo prejetih računov dobaviteljev na računalniku in telefonu:
+**Avtomatski Računi** je zasnovan za podjetja in računovodske pisarne, ki želijo poenostaviti obdelavo prejetih računov dobaviteljev na računalniku in telefonu:
 
 - **Zajem dokumentov in ročni vnos**: nalaganje več PDF-jev ali slik (JPG/PNG do 10 MB), fotografiranje računa s kamero na telefonu ter ročni vnos brez dokumenta.
 - **Samodejni izvleček podatkov**: iz PDF-jev z besedilnim slojem hitro izvleče polja prek `pdf.js`, pri slikah in skeniranih PDF-jih pa uporabi `Tesseract.js` OCR (slovenščina in angleščina). Polja z zanesljivostjo pod **80 %** se označijo za prednostni pregled.

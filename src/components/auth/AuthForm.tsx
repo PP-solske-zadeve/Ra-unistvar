@@ -58,7 +58,7 @@ export function AuthForm({ isConfigured, nextPath = "/" }: AuthFormProps) {
       showToast({
         type: "success",
         title: "Prijava uspešna",
-        description: "Dobrodošli v sistemu RačuniAvto.",
+        description: "Dobrodošli v sistemu Avtomatski Računi.",
       });
       router.push(nextPath.startsWith("/") ? nextPath : "/");
       router.refresh();
@@ -111,21 +111,21 @@ export function AuthForm({ isConfigured, nextPath = "/" }: AuthFormProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center px-lg py-2xl bg-surface text-on-surface">
-      <div className="w-full max-w-md flex flex-col gap-xl">
+    <div className="min-h-dvh w-full flex flex-col justify-center items-center px-4 sm:px-6 py-8 sm:py-12 bg-surface text-on-surface">
+      <div className="w-full max-w-[448px] mx-auto flex flex-col gap-6">
         <div className="flex items-center justify-center gap-md">
           <div className="w-10 h-10 rounded-[4px] bg-primary text-on-primary flex items-center justify-center shrink-0">
             <Receipt className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="flex flex-col">
-            <span className="text-headline-md text-on-surface">RačuniAvto</span>
+            <span className="text-headline-md text-on-surface">Avtomatski Računi</span>
             <span className="text-label-md text-on-surface-variant">
               Evidenca in avtomatizacija prejetih računov
             </span>
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl md:p-2xl flex flex-col gap-lg">
+        <div className="w-full rounded-[4px] border border-outline-variant bg-surface-container-lowest p-6 sm:p-8 flex flex-col gap-5">
           <div className="flex flex-col gap-xs">
             <h1 className="text-headline-md text-on-surface">Prijava v sistem</h1>
             <p className="text-body-sm text-on-surface-variant">
@@ -199,9 +199,9 @@ export function AuthForm({ isConfigured, nextPath = "/" }: AuthFormProps) {
             </button>
           </form>
 
-          <div className="pt-lg border-t border-outline-variant">
-            <div className="rounded-[4px] bg-surface-container-low border border-outline-variant p-md flex items-center justify-between gap-md">
-              <div className="flex flex-col gap-xs min-w-0">
+          <div className="pt-4 border-t border-outline-variant">
+            <div className="rounded-[4px] bg-surface-container-low border border-outline-variant p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col gap-1 min-w-0">
                 <p className="text-label-md text-on-surface flex items-center gap-xs">
                   <Sparkles className="h-3.5 w-3.5 text-on-primary-container shrink-0" />
                   Demo dostop za preizkus
@@ -214,7 +214,7 @@ export function AuthForm({ isConfigured, nextPath = "/" }: AuthFormProps) {
                 type="button"
                 disabled={loading}
                 onClick={handleDemoLogin}
-                className="shrink-0 rounded-[4px] border border-outline-variant bg-surface-container-lowest px-md py-xs text-label-md text-on-surface hover:bg-surface-container transition-colors duration-100 disabled:opacity-60"
+                className="w-full sm:w-auto shrink-0 rounded-[4px] border border-outline-variant bg-surface-container-lowest px-4 py-2 text-label-md text-on-surface hover:bg-surface-container transition-colors duration-100 disabled:opacity-60"
               >
                 Demo prijava
               </button>

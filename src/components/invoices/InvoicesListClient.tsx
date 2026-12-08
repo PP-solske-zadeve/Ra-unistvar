@@ -281,7 +281,7 @@ export function InvoicesListClient({
         {/* Iskanje in hitri statusni filtri */}
         <form onSubmit={applySearchAndFilters} className="flex flex-col gap-md">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-md">
-            <div className="flex items-center gap-sm w-full lg:max-w-md">
+            <div className="flex items-center gap-sm w-full lg:max-w-[28rem]">
               <div className="relative flex-1 flex items-center">
                 <Search
                   className="h-4 w-4 text-on-surface-variant absolute left-md pointer-events-none"
