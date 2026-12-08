@@ -1,98 +1,104 @@
 # RačuniAvto
 
-Spletna aplikacija za avtomatizacijo obdelave prejetih računov — od zajema dokumenta (PDF/JPG/PNG ali kamera na telefonu) prek samodejnega izvlečka podatkov (`pdf.js` + `Tesseract.js`), dvostolpčnega pregleda in validacije slovenskih davčnih podatkov do potrditve in izvoza v Excel-prijazen CSV.
-
-## Funkcionalnosti
-
-- **Uporabniki in varnost**: registracija, prijava, odjava (Supabase Auth), zaščitene poti prek Next.js 16 `proxy.ts`, Row Level Security (RLS) v bazi in zasebni Storage bucket z dostopom izključno prek kratkoživih podpisanih URL-jev.
-- **Življenjski cikel računa**: `Naloženo → OCR v obdelavi → Za pregled → Potrjeno → Izvoženo` (dodatno `Napaka OCR` in `Zavrnjeno`).
-- **Pametni izvleček podatkov**:
-  - Za PDF z besedilnim slojem najprej uporabi `pdfjs-dist` (`pdf.js`).
-  - Za slike (JPG, PNG) in skenirane PDF-je uporabi `tesseract.js` (`slv+eng`) v brskalniku.
-  - Zanesljivost po poljih: polja pod pragom **80 %** se v obrazcu obarvajo rumeno.
-- **Dvostolpčni pregled in validacije**:
-  - Levo predogled dokumenta (PDF/slika z povečavo in možnostjo zamenjave datoteke), desno urejevalni obrazec.
-  - Preverjanje obveznih polj, datuma, `neto + DDV = bruto` (opozorilo ob neujemanju), kontrolne števke slovenske davčne številke (mod-11), IBAN-a (mod-97) ter opozorilo na podvojene račune (isti dobavitelj + številka računa).
-  - Potrditev zaklene urejanje (z možnostjo *Odkleni za popravek*), zavrnitev z obveznim razlogom, brisanje s potrditvenim oknom in dnevnik sprememb.
-- **Izvoz CSV za Excel**: UTF-8 z BOM, ločilo `;`, decimalna vejica `,`, datum `DD.MM.YYYY`, prehod statusa v `Izvoženo` in zgodovina izvozov s ponovnim prenosom.
-- **Nadzorna plošča**: KPI kartice, grafa Recharts (zneski po mesecih in top 5 dobaviteljev) ter seznam »Zahteva pozornost«.
+Spletna poslovna aplikacija za avtomatizacijo zajema, preverjanja, potrjevanja in izvoza prejetih računov.
 
 ---
 
-## Demo račun
+## 1. Namen aplikacije
 
-Ob prvi prijavi spodnjega uporabnika aplikacija samodejno ustvari 24 realističnih računov v vseh statusih (z 22 % in 9,5 % DDV, računi z nizko zanesljivostjo OCR, zapadlim in podvojenim računom), 4 priložene vzorčne PDF-je in en zgodovinski izvoz CSV:
+**RačuniAvto** je zasnovan za podjetja in računovodske pisarne, ki želijo poenostaviti obdelavo prejetih računov dobaviteljev na računalniku in telefonu:
 
-- **E-pošta**: `demo@racuniavto.si`
-- **Geslo**: `RacuniAvtoDemo2026!`
-
-Vzorčni PDF računi za takojšen preizkus OCR so na voljo tudi v `public/samples/` ter neposredno na strani `/racuni/novi`.
+- **Zajem dokumentov in ročni vnos**: nalaganje več PDF-jev ali slik (JPG/PNG do 10 MB), fotografiranje računa s kamero na telefonu ter ročni vnos brez dokumenta.
+- **Samodejni izvleček podatkov**: iz PDF-jev z besedilnim slojem hitro izvleče polja prek `pdf.js`, pri slikah in skeniranih PDF-jih pa uporabi `Tesseract.js` OCR (slovenščina in angleščina). Polja z zanesljivostjo pod **80 %** se označijo za prednostni pregled.
+- **Dvostolpčni pregled in validacija**: predogled dokumenta prek kratkoživih podpisanih URL-jev ob urejevalnem obrazcu, preverjanje slovenske davčne številke (mod-11), IBAN-a (mod-97), datumov, ujemanja `neto + DDV = bruto` ter zaznava podvojenih računov.
+- **Poslovni tok in revizijska sled**: sledenje statusom `Naloženo → OCR v obdelavi → Za pregled → Potrjeno → Izvoženo` (dodatno `Napaka OCR` in `Zavrnjeno`), zaklepanje potrjenih računov (z možnostjo *Odkleni za popravek*) in dnevnik vseh sprememb.
+- **Izvoz za Excel**: večkratni izbor potrjenih računov in izvoz v CSV (UTF-8 z BOM, ločilo `;`, decimalna vejica `,`, datum `DD.MM.YYYY`) z zgodovino izvozov in ponovnim prenosom.
+- **Nadzorna plošča in varnost**: KPI kartice, graf mesečnih stroškov in top 5 dobaviteljev, seznam *Zahteva pozornost* ter popolna izolacija podatkov med uporabniki prek Supabase **Row Level Security (RLS)**. Dostop v aplikacijo je omogočen izključno pooblaščenim uporabnikom prek prijave (samoregistracija v vmesniku je onemogočena).
 
 ---
 
-## Okoljske spremenljivke
+## 2. Uporabljena orodja in tehnologije
 
-Ustvarite datoteko `.env.local` (glejte `.env.example`):
+| Področje | Orodje / knjižnica | Namen |
+| --- | --- | --- |
+| **Ogrodje in jezik** | Next.js `16.5.0` (App Router, `proxy.ts`), React `19.3.1`, TypeScript `^5` | Strežniško in odjemalsko upodabljanje, API poti, zaščita poti |
+| **Oblikovanje in UI** | Tailwind CSS `4.3.3`, pisava `Inter` (`next/font/google`), `lucide-react` | Enoten poslovni mini design sistem, odzivna namizna in mobilna postavitev |
+| **Baza, Auth in shramba** | Supabase (`@supabase/supabase-js`, `@supabase/ssr`) | Postgres baza z RLS, prijava uporabnikov, zasebni bucket `invoices` s podpisanimi URL-ji |
+| **Izvleček besedila in OCR** | `pdfjs-dist` (`pdf.js`), `tesseract.js` (`slv+eng`) | Branje besedilnega sloja PDF ter OCR za slike in skenirane PDF-je |
+| **Vizualizacija podatkov** | `recharts` | Mesečni grafikon zneskov na nadzorni plošči |
+| **Vzorčni PDF-ji** | `pdf-lib`, `@pdf-lib/fontkit` | Generiranje 4 vzorčnih slovenskih PDF računov v `public/samples/` |
+| **Kakovost kode** | ESLint `^10` (`eslint-config-next`) | Statično preverjanje kode in pravil React/Next.js |
+| **Gostovanje** | Vercel | Produkcijski deploy aplikacije |
+
+---
+
+## 3. Navodila za zagon
+
+### Predpogoji
+
+- **Node.js** 20+ (priporočeno LTS) in **npm**
+- Račun in projekt na **Supabase** ([supabase.com](https://supabase.com))
+
+### Korak 1: Namestitev odvisnosti
+
+```bash
+npm install
+```
+
+### Korak 2: Nastavitev okoljskih spremenljivk
+
+Ustvarite datoteko `.env.local` v korenu projekta (glejte `.env.example`):
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://vas-projekt.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=vas-anon-javni-kljuc
 
-# Opcijsko: samo za CLI skripto `npm run seed:demo-user`
+# Opcijsko: samo za CLI skripto za ustvarjanje demo uporabnika
 # SUPABASE_SERVICE_ROLE_KEY=vas-service-role-kljuc
 ```
 
----
+### Korak 3: Nastavitev baze Supabase in uporabnikov
 
-## Nastavitev baze Supabase
+1. V Supabase **SQL Editorju** zaženite celotno migracijo [`supabase/migrations/0001_initial_schema.sql`](./supabase/migrations/0001_initial_schema.sql).
+   Ta ustvari tabele (`invoices`, `invoice_audit_logs`, `csv_exports`, `csv_export_items`), indekse, sprožilec `updated_at`, pravila **Row Level Security (RLS)** ter zasebni Storage bucket `invoices` (največ 10 MB na datoteko, dovoljeni tipi PDF/JPG/PNG/CSV).
+2. Ker je javna samoregistracija odstranjena, uporabnike ustvarite v Supabase **Authentication → Users** (označite *Auto Confirm User*).
+3. Za preizkus z demo podatki ustvarite demo uporabnika (ročno v Supabase ali z `npm run seed:demo-user` ob nastavljenem `SUPABASE_SERVICE_ROLE_KEY`):
+   - **E-pošta**: `demo@racuniavto.si`
+   - **Geslo**: `RacuniAvtoDemo2026!`
 
-1. Ustvarite nov projekt na [supabase.com](https://supabase.com).
-2. V **SQL Editorju** zaženite celotno vsebino datoteke [`supabase/migrations/0001_initial_schema.sql`](./supabase/migrations/0001_initial_schema.sql).
-   Ta migracija ustvari:
-   - tabele `invoices`, `invoice_audit_logs`, `csv_exports`, `csv_export_items`,
-   - vse indekse in sprožilec `updated_at`,
-   - pravila **Row Level Security (RLS)** (`auth.uid() = user_id`),
-   - zasebni Storage bucket `invoices` (omejitev 10 MB, PDF/JPG/PNG/CSV) in Storage RLS politike za mapo `{auth.uid()}/...`.
-3. Za demo račun v **Authentication → Users** dodajte uporabnika:
-   - Email: `demo@racuniavto.si`
-   - Password: `RacuniAvtoDemo2026!`
-   - Označite **Auto Confirm User** (ali zaženite `npm run seed:demo-user` z nastavljenim `SUPABASE_SERVICE_ROLE_KEY`).
-   Ob prvi prijavi v aplikacijo se demo podatki samodejno zapišejo v bazo.
+   Ob prvi prijavi tega uporabnika aplikacija samodejno ustvari 24 realističnih računov v vseh statusih, priloži 4 vzorčne PDF račune in zapiše en zgodovinski CSV izvoz.
 
----
-
-## Zagon lokalno
+### Korak 4: Lokalni zagon
 
 ```bash
-npm install
 npm run dev
 ```
 
-Aplikacija bo dosegljiva na `http://localhost:3000`.
+Aplikacija je nato dostopna na `http://localhost:3000`.
 
-Za ponovno generiranje 4 vzorčnih PDF računov v `public/samples/`:
+Dodatni ukazi:
 
 ```bash
-npm run samples:generate
+npm run lint              # Preverjanje kakovosti kode (ESLint)
+npm run build             # Produkcijska gradnja
+npm run samples:generate  # Ponovno generiranje 4 vzorčnih PDF-jev v public/samples/
 ```
 
----
+### Korak 5: Deploy na Vercel
 
-## Deploy na Vercel
-
-1. Projekt naložite v Git repozitorij (GitHub/GitLab/Bitbucket) ali uporabite `vercel`.
+1. Kodo naložite v Git repozitorij (ali uporabite Vercel CLI).
 2. V nastavitvah projekta na Vercelu (**Settings → Environment Variables**) dodajte:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-3. V Supabase (**Authentication → URL Configuration**) dodajte svoj Vercel URL med **Site URL** in **Redirect URLs** (npr. `https://vas-projekt.vercel.app/**`).
-4. Zaženite deploy (`vercel --prod` ali samodejno prek Git integracije).
+3. V Supabase (**Authentication → URL Configuration**) dodajte svoj javni Vercel URL med **Site URL** in **Redirect URLs** (`https://vasa-domena.vercel.app/**`).
+4. Zaženite produkcijski deploy.
 
 ---
 
 ## Znane omejitve OCR
 
-1. **Skenirani in slabo osvetljeni dokumenti**: kakovost prepoznave pri `Tesseract.js` je močno odvisna od ločljivosti, kontrasta in poravnave fotografije (priporočeno vsaj 200–300 DPI ter ravno fotografiranje brez senc).
-2. **Nestandardne postavitve računov**: razčlenjevalnik polj temelji na slovenskih in angleških ključnih besedah ter vzorcih; pri računih z nenavadnimi oznakami ali večstolpčnimi povzetki lahko katero polje ostane prazno ali dobi zanesljivost pod 80 % (obarvano rumeno za ročni pregled).
-3. **Večstopenjski DDV na enem računu**: obrazec shranjuje eno glavno stopnjo DDV in skupni neto/DDV/bruto znesek; računi z mešanimi stopnjami (npr. 22 % in 9,5 % hkrati) zahtevajo ročno potrditev skupnega zneska DDV.
-4. **Omejitev strani pri skeniranih PDF-jih**: zaradi odzivnosti brskalnika se pri skeniranih (slikovnih) PDF-jih OCR izvede na prvih 3 straneh, pri PDF-jih z besedilnim slojem (`pdf.js`) pa na prvih 5 straneh.
-5. **Prvi zagon Tesseract.js**: ob prvi obdelavi slike brskalnik prenese jezikovna modela `slv` in `eng`, kar lahko traja nekaj sekund (nato ju brskalnik predpomni).
+1. **Kakovost zajema**: natančnost prepoznave pri `Tesseract.js` je močno odvisna od ločljivosti, osvetlitve in poravnave fotografije ali skena (priporočeno 200–300 DPI brez senc).
+2. **Nestandardni obrazci računov**: razčlenjevalnik polj temelji na slovenskih in angleških oznakah; pri nestandardnih postavitvah lahko posamezno polje ostane prazno ali dobi zanesljivost pod 80 % (rumena označba za ročni pregled).
+3. **Več stopenj DDV na istem računu**: obrazec shranjuje eno glavno stopnjo DDV ter skupni neto, DDV in bruto znesek; pri mešanih stopnjah (npr. 22 % in 9,5 % hkrati) je treba zneske preveriti ročno.
+4. **Omejitev števila strani**: za odzivnost brskalnika se pri PDF-jih z besedilnim slojem (`pdf.js`) obdelajo prve 5 strani, pri skeniranih PDF-jih (`Tesseract.js`) pa prve 3 strani.
+5. **Prvi zagon v brskalniku**: ob prvi obdelavi slike brskalnik prenese jezikovna modela `slv` in `eng`, zato prvi OCR traja nekaj sekund dlje.

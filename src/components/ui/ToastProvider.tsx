@@ -36,16 +36,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [dismiss],
   );
 
+  const styleFor = (type: ToastType) => {
+    switch (type) {
+      case "success":
+        return "border-success bg-success-container text-on-success-container";
+      case "error":
+        return "border-error bg-error-container text-on-error-container";
+      case "warning":
+        return "border-warning bg-warning-container text-on-warning-container";
+      case "info":
+        return "border-outline-variant bg-surface-container-lowest text-on-surface";
+    }
+  };
+
   const iconFor = (type: ToastType) => {
     switch (type) {
       case "success":
-        return <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />;
+        return <CheckCircle2 className="h-5 w-5 text-success shrink-0" />;
       case "error":
-        return <XCircle className="h-5 w-5 text-rose-600 shrink-0" />;
+        return <XCircle className="h-5 w-5 text-error shrink-0" />;
       case "warning":
-        return <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />;
+        return <AlertTriangle className="h-5 w-5 text-warning shrink-0" />;
       case "info":
-        return <Info className="h-5 w-5 text-teal-600 shrink-0" />;
+        return <Info className="h-5 w-5 text-on-primary-container shrink-0" />;
     }
   };
 
@@ -54,30 +67,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-20 md:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"
+        className="fixed bottom-20 md:bottom-5 right-4 z-50 flex flex-col gap-sm max-w-sm w-[calc(100vw-2rem)]"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role="status"
-            className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-lg text-slate-900"
+            className={`flex items-start gap-md rounded-[4px] border p-lg shadow-sm ${styleFor(toast.type)}`}
           >
             {iconFor(toast.type)}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold leading-tight">
-                {toast.title}
-              </p>
+              <p className="text-title-md leading-tight">{toast.title}</p>
               {toast.description && (
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  {toast.description}
-                </p>
+                <p className="mt-xs text-body-sm opacity-90">{toast.description}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Zapri obvestilo"
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-[4px] p-xs hover:bg-surface-container-lowest/60 transition-colors duration-100"
             >
               <X className="h-4 w-4" />
             </button>

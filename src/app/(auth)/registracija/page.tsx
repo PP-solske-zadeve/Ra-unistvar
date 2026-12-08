@@ -1,8 +1,5 @@
-import { AuthForm } from "@/components/auth/AuthForm";
-import { getSupabaseEnv } from "@/lib/supabase/env";
+import { redirect } from "next/navigation";
 
 export default function RegistracijaPage() {
-  const isConfigured = Boolean(getSupabaseEnv());
-
-  return <AuthForm mode="register" isConfigured={isConfigured} />;
+  redirect("/prijava");
 }

@@ -1,9 +1,18 @@
 import React from "react";
 import {
   INVOICE_STATUS_LABELS,
-  INVOICE_STATUS_STYLES,
   type InvoiceStatus,
 } from "@/types/invoice";
+
+const STATUS_CLASSES: Record<InvoiceStatus, string> = {
+  uploaded: "bg-surface-container text-on-surface-variant border border-outline-variant",
+  ocr_processing: "bg-primary-container text-on-primary-container border border-primary/50",
+  for_review: "bg-warning-container text-on-warning-container",
+  confirmed: "bg-primary-container text-on-primary-container border border-primary",
+  exported: "bg-success-container text-on-success-container",
+  ocr_error: "bg-error-container text-on-error-container",
+  rejected: "bg-surface-container-high text-on-surface-variant",
+};
 
 export function StatusBadge({
   status,
@@ -12,16 +21,17 @@ export function StatusBadge({
   status: InvoiceStatus;
   size?: "xs" | "sm";
 }) {
-  const style = INVOICE_STATUS_STYLES[status] ?? INVOICE_STATUS_STYLES.uploaded;
+  const cls = STATUS_CLASSES[status] ?? STATUS_CLASSES.uploaded;
   const label = INVOICE_STATUS_LABELS[status] ?? status;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap ${
-        style.badge
-      } ${size === "xs" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs"}`}
+      className={`inline-flex items-center rounded-[4px] whitespace-nowrap ${cls} ${
+        size === "xs"
+          ? "px-sm py-xs text-label-md"
+          : "px-sm py-xs text-label-md"
+      }`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {label}
     </span>
   );

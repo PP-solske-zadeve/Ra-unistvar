@@ -10,10 +10,6 @@ export default async function PrijavaPage({
   const isConfigured = Boolean(getSupabaseEnv());
 
   return (
-    <AuthForm
-      mode="login"
-      isConfigured={isConfigured}
-      nextPath={params.next ?? "/"}
-    />
+    <AuthForm isConfigured={isConfigured} nextPath={params.next ?? "/"} />
   );
 }

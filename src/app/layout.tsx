@@ -1,31 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: "RačuniAvto — Avtomatizacija prejetih računov",
   description:
-    "Pametno zajemanje, OCR obdelava, potrjevanje in Excel CSV izvoz prejetih računov.",
+    "Poslovno orodje za zajem, OCR obdelavo, potrjevanje in izvoz prejetih računov.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="sl"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+    <html lang="sl" className={`${inter.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

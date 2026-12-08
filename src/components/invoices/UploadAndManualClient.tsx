@@ -8,7 +8,6 @@ import {
   Camera,
   FileText,
   CheckCircle2,
-  AlertTriangle,
   Loader2,
   PenLine,
   ArrowRight,
@@ -16,7 +15,12 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { extractInvoiceWithOcr } from "@/lib/ocr/extract";
-import { validateInvoiceForm, type InvoiceFormValues } from "@/lib/validation/invoice";
+import {
+  validateInvoiceForm,
+  type InvoiceFormValues,
+} from "@/lib/validation/invoice";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { InlineAlert } from "@/components/ui/StateViews";
 import { useToast } from "@/components/ui/ToastProvider";
 import { StatusBadge } from "@/components/invoices/StatusBadge";
 import type { InvoiceStatus } from "@/types/invoice";
@@ -72,16 +76,12 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
   const [dragOver, setDragOver] = useState(false);
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
 
-  // Stanje ročnega vnosa
   const [manualForm, setManualForm] = useState<InvoiceFormValues>(INITIAL_MANUAL_FORM);
   const [manualErrors, setManualErrors] = useState<Partial<Record<keyof InvoiceFormValues, string>>>({});
   const [manualWarnings, setManualWarnings] = useState<string[]>([]);
   const [manualSaving, setManualSaving] = useState(false);
 
-  const updateQueueItem = (
-    localId: string,
-    patch: Partial<UploadQueueItem>,
-  ) => {
+  const updateQueueItem = (localId: string, patch: Partial<UploadQueueItem>) => {
     setQueue((prev) =>
       prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item)),
     );
@@ -133,7 +133,7 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
       updateQueueItem(localId, {
         status: "ocr_processing",
         progress: 20,
-        message: "Začenjam OCR obdelavo…",
+        message: "Začenjam obdelavo OCR…",
       });
 
       await fetch(`/api/invoices/${invoiceId}`, {
@@ -192,12 +192,12 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
 
       showToast({
         type: "success",
-        title: `Obdelano: ${file.name}`,
-        description: "Račun je pripravljen za pregled.",
+        title: `Dokument obdelan: ${file.name}`,
+        description: "Račun je pripravljen za pregled in potrditev.",
       });
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Nepričakovana napaka med obdelavo.";
+        err instanceof Error ? err.message : "Pri obdelavi je prišlo do nepričakovane napake.";
       updateQueueItem(localId, {
         status: "ocr_error",
         progress: 100,
@@ -205,7 +205,6 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
         message: msg,
       });
 
-      // Če je bil zapis že ustvarjen v bazi, zabeleži napako OCR
       await fetch(`/api/invoices/${invoiceId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -214,7 +213,7 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
 
       showToast({
         type: "error",
-        title: `Napaka pri ${file.name}`,
+        title: `Napaka pri obdelavi ${file.name}`,
         description: msg,
       });
     }
@@ -226,14 +225,13 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
     const validItems: UploadQueueItem[] = [];
     for (const file of Array.from(fileList)) {
       const isSupported =
-        ALLOWED_TYPES.includes(file.type) ||
-        /\.(pdf|jpe?g|png)$/i.test(file.name);
+        ALLOWED_TYPES.includes(file.type) || /\.(pdf|jpe?g|png)$/i.test(file.name);
 
       if (!isSupported) {
         showToast({
           type: "error",
           title: "Nepodprt format datoteke",
-          description: `Datoteka "${file.name}" ni PDF, JPG ali PNG.`,
+          description: `Datoteka "${file.name}" ni v formatu PDF, JPG ali PNG.`,
         });
         continue;
       }
@@ -241,8 +239,8 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
       if (file.size > MAX_FILE_SIZE) {
         showToast({
           type: "error",
-          title: "Datoteka je prevelika",
-          description: `Datoteka "${file.name}" presega omejitev 10 MB.`,
+          title: "Datoteka presega omejitev",
+          description: `Datoteka "${file.name}" presega dovoljeno velikost 10 MB.`,
         });
         continue;
       }
@@ -259,7 +257,6 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
     if (validItems.length === 0) return;
     setQueue((prev) => [...validItems, ...prev]);
 
-    // Zaženi obdelavo za vsako datoteko zaporedno, da brskalnik ostane odziven
     void (async () => {
       for (const item of validItems) {
         await processSingleFile(item);
@@ -271,7 +268,7 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
     try {
       const resp = await fetch(`/samples/${fileName}`);
       if (!resp.ok) {
-        throw new Error("Vzorčnega PDF-ja ni bilo mogoče naložiti.");
+        throw new Error("Vzorčnega PDF dokumenta ni bilo mogoče naložiti.");
       }
       const blob = await resp.blob();
       const file = new File([blob], fileName, { type: "application/pdf" });
@@ -296,7 +293,6 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
   function updateManualField(field: keyof InvoiceFormValues, value: string) {
     setManualForm((prev) => {
       const next = { ...prev, [field]: value };
-      // Samodejni izračun DDV in bruto ob spremembi neto ali stopnje, če uporabnik še ni ročno popravil
       if (field === "net_amount" || field === "vat_rate") {
         const net = Number(next.net_amount.replace(",", "."));
         const rate = Number(next.vat_rate.replace(",", "."));
@@ -309,6 +305,13 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
       }
       return next;
     });
+    if (manualErrors[field]) {
+      setManualErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
   }
 
   async function handleManualSubmit(e: React.FormEvent) {
@@ -321,7 +324,7 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
       showToast({
         type: "warning",
         title: "Preverite vnosna polja",
-        description: "Nekatera obvezna polja niso pravilno izpolnjena.",
+        description: "Popravite označene napake v obrazcu pred shranjevanjem.",
       });
       return;
     }
@@ -338,12 +341,12 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Shranjevanje ni uspelo.");
+        throw new Error(data.error || "Shranjevanje računa ni uspelo.");
       }
 
       showToast({
         type: "success",
-        title: "Račun ustvarjen",
+        title: "Račun je bil ustvarjen",
         description: "Preusmerjam na podrobnosti računa.",
       });
       router.push(`/racuni/${data.invoice.id}`);
@@ -358,475 +361,485 @@ export function UploadAndManualClient({ userId }: { userId: string }) {
     }
   }
 
+  const inputClass = (hasErr?: boolean) =>
+    `w-full rounded-[4px] border bg-surface-container-lowest px-md py-sm text-body-md text-on-surface focus:outline-none ${
+      hasErr
+        ? "border-error focus:border-error focus:ring-1 focus:ring-error"
+        : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
+    }`;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Nov prejeti račun
-        </h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Naložite PDF ali sliko za samodejni OCR izvleček ali vnesite račun ročno.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Vnos prejetega računa"
+        subtitle="Naložite PDF ali sliko za samodejni izvleček OCR ali vnesite račun ročno."
+      />
 
-      {/* Zavihki */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab("upload")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "upload"
-              ? "bg-teal-700 text-white"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <UploadCloud className="h-4 w-4" />
-          Naloži dokumente (OCR)
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("manual")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "manual"
-              ? "bg-teal-700 text-white"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <PenLine className="h-4 w-4" />
-          Ročni vnos
-        </button>
-      </div>
-
-      {activeTab === "upload" ? (
-        <div className="space-y-6">
-          {/* Povleci in spusti */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOver(false);
-              handleFilesSelected(e.dataTransfer.files);
-            }}
-            className={`rounded-2xl border-2 border-dashed p-8 sm:p-10 text-center transition-colors ${
-              dragOver
-                ? "border-teal-600 bg-teal-50/70"
-                : "border-slate-300 bg-white hover:border-slate-400"
+      <main className="flex-1 p-lg md:p-2xl flex flex-col gap-xl max-w-6xl w-full">
+        {/* Zavihki načina vnosa */}
+        <div className="inline-flex self-start rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xs gap-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab("upload")}
+            className={`inline-flex items-center gap-sm rounded-[4px] px-lg py-sm text-label-lg transition-colors duration-100 ${
+              activeTab === "upload"
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
             }`}
           >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <UploadCloud className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              Povlecite in spustite račune sem
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Podprti formati: <strong>PDF, JPG, PNG</strong> • Največ{" "}
-              <strong>10 MB</strong> na datoteko • Več datotek hkrati
-            </p>
+            <UploadCloud className="h-4 w-4" />
+            Naloži dokumente (OCR)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("manual")}
+            className={`inline-flex items-center gap-sm rounded-[4px] px-lg py-sm text-label-lg transition-colors duration-100 ${
+              activeTab === "manual"
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+            }`}
+          >
+            <PenLine className="h-4 w-4" />
+            Ročni vnos
+          </button>
+        </div>
 
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition-colors"
-              >
-                <FileText className="h-4 w-4" />
-                Izberi datoteke
-              </button>
-
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
-              >
-                <Camera className="h-4 w-4 text-teal-700" />
-                Fotografiraj s kamero
-              </button>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="application/pdf,image/jpeg,image/png"
-              className="hidden"
-              onChange={(e) => {
-                handleFilesSelected(e.target.files);
-                e.target.value = "";
+        {activeTab === "upload" ? (
+          <div className="flex flex-col gap-xl">
+            {/* Povleci in spusti */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
               }}
-            />
-
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => {
-                handleFilesSelected(e.target.files);
-                e.target.value = "";
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                handleFilesSelected(e.dataTransfer.files);
               }}
-            />
-
-            <p className="mt-4 text-xs text-slate-500">
-              Za PDF z besedilnim slojem uporabimo hiter izvleček prek pdf.js, za slike in skenirane PDF-je pa Tesseract.js OCR (slovenščina + angleščina).
-            </p>
-          </div>
-
-          {/* Vrsta obdelave */}
-          {queue.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden">
-              <div className="px-5 py-3.5 bg-slate-50 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Obdelava dokumentov ({queue.length})
-                </h3>
-                <Link
-                  href="/racuni"
-                  className="text-xs font-semibold text-teal-700 hover:text-teal-800"
-                >
-                  Pojdi na seznam računov →
-                </Link>
+              className={`rounded-[4px] border-2 border-dashed p-xl md:p-2xl text-center transition-colors duration-100 ${
+                dragOver
+                  ? "border-primary bg-primary-container/50"
+                  : "border-outline-variant bg-surface-container-lowest hover:border-outline"
+              }`}
+            >
+              <div className="mx-auto w-12 h-12 rounded-[4px] bg-primary-container text-on-primary-container flex items-center justify-center">
+                <UploadCloud className="h-6 w-6" aria-hidden="true" />
               </div>
-              {queue.map((item) => (
-                <div
-                  key={item.localId}
-                  className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              <h2 className="mt-lg text-headline-sm text-on-surface">
+                Povlecite in spustite račune v to območje
+              </h2>
+              <p className="mt-xs text-body-sm text-on-surface-variant">
+                Podprti formati: <strong>PDF, JPG, PNG</strong> • Največ{" "}
+                <strong>10 MB</strong> na datoteko • Možnost izbire več datotek hkrati
+              </p>
+
+              <div className="mt-xl flex flex-col sm:flex-row items-center justify-center gap-md">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-sm rounded-[4px] bg-primary px-lg py-sm text-label-lg text-on-primary hover:opacity-95 transition-opacity duration-100"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-slate-900 truncate">
-                        {item.file.name}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
-                      </span>
-                      {item.status !== "uploading" && item.status !== "queued" ? (
-                        <StatusBadge status={item.status} size="xs" />
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {item.status === "uploading" ? "Nalaganje" : "V vrsti"}
+                  <FileText className="h-4 w-4" />
+                  Izberi datoteke
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-sm rounded-[4px] border border-outline-variant bg-surface-container-lowest px-lg py-sm text-label-lg text-on-surface hover:bg-surface-container-low transition-colors duration-100"
+                >
+                  <Camera className="h-4 w-4 text-on-primary-container" />
+                  Fotografiraj račun s kamero
+                </button>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="application/pdf,image/jpeg,image/png"
+                className="hidden"
+                onChange={(e) => {
+                  handleFilesSelected(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  handleFilesSelected(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+
+              <p className="mt-lg text-body-sm text-on-surface-variant">
+                Za PDF z besedilnim slojem se izvede hiter izvleček z orodjem pdf.js, za slike in skenirane dokumente pa Tesseract.js OCR (slovenščina in angleščina).
+              </p>
+            </div>
+
+            {/* Vrsta obdelave */}
+            {queue.length > 0 && (
+              <div className="rounded-[4px] border border-outline-variant bg-surface-container-lowest divide-y divide-outline-variant overflow-hidden">
+                <div className="px-lg py-md bg-surface-container-low flex items-center justify-between">
+                  <h3 className="text-title-md text-on-surface">
+                    Obdelava dokumentov ({queue.length})
+                  </h3>
+                  <Link
+                    href="/racuni"
+                    className="text-label-md text-on-primary-container underline hover:opacity-80"
+                  >
+                    Pojdi na seznam računov
+                  </Link>
+                </div>
+                {queue.map((item) => (
+                  <div
+                    key={item.localId}
+                    className="p-lg flex flex-col sm:flex-row sm:items-center justify-between gap-md"
+                  >
+                    <div className="min-w-0 flex-1 flex flex-col gap-xs">
+                      <div className="flex items-center gap-sm flex-wrap">
+                        <span className="text-title-md text-on-surface truncate">
+                          {item.file.name}
                         </span>
+                        <span className="text-body-sm text-on-surface-variant tabular-nums">
+                          ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
+                        </span>
+                        {item.status !== "uploading" && item.status !== "queued" ? (
+                          <StatusBadge status={item.status} size="xs" />
+                        ) : (
+                          <span className="inline-flex items-center rounded-[4px] bg-surface-container px-sm py-xs text-label-md text-on-surface-variant">
+                            {item.status === "uploading" ? "Nalaganje" : "V vrsti"}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-body-sm text-on-surface-variant flex items-center gap-xs">
+                        {item.status === "ocr_processing" || item.status === "uploading" ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-on-primary-container shrink-0" />
+                        ) : item.status === "for_review" ? (
+                          <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+                        ) : item.status === "ocr_error" ? (
+                          <XCircle className="h-4 w-4 text-error shrink-0" />
+                        ) : null}
+                        <span>{item.message}</span>
+                        {item.method && (
+                          <span className="text-on-surface-variant/80">• {item.method}</span>
+                        )}
+                      </p>
+
+                      {(item.status === "uploading" || item.status === "ocr_processing") && (
+                        <div className="mt-xs h-2 w-full max-w-md rounded-[4px] bg-surface-container overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all duration-150"
+                            style={{ width: `${item.progress}%` }}
+                          />
+                        </div>
                       )}
                     </div>
 
-                    <p className="mt-1 text-xs text-slate-600 flex items-center gap-1.5">
-                      {item.status === "ocr_processing" || item.status === "uploading" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-700 shrink-0" />
-                      ) : item.status === "for_review" ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      ) : item.status === "ocr_error" ? (
-                        <XCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                      ) : null}
-                      <span>{item.message}</span>
-                      {item.method && (
-                        <span className="text-slate-400">• {item.method}</span>
+                    {item.invoiceId &&
+                      (item.status === "for_review" || item.status === "ocr_error") && (
+                        <Link
+                          href={`/racuni/${item.invoiceId}`}
+                          className="inline-flex items-center justify-center gap-xs rounded-[4px] bg-primary px-lg py-sm text-label-md text-on-primary hover:opacity-95 shrink-0"
+                        >
+                          Odpri za pregled
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
                       )}
-                    </p>
-
-                    {(item.status === "uploading" || item.status === "ocr_processing") && (
-                      <div className="mt-2 h-1.5 w-full max-w-md rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className="h-full bg-teal-600 transition-all duration-300"
-                          style={{ width: `${item.progress}%` }}
-                        />
-                      </div>
-                    )}
                   </div>
-
-                  {item.invoiceId && (item.status === "for_review" || item.status === "ocr_error") && (
-                    <Link
-                      href={`/racuni/${item.invoiceId}`}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 shrink-0"
-                    >
-                      Odpri za pregled
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Vzorčni PDF računi za hiter preizkus OCR */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Vzorčni PDF računi za takojšen preizkus OCR
-            </h3>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Če nimate svojega računa pri roki, lahko prenesete vzorec ali z enim klikom preizkusite celoten postopek nalaganja in izvlečka podatkov.
-            </p>
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {SAMPLE_PDFS.map((sample) => (
-                <div
-                  key={sample.fileName}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 truncate">
-                      {sample.label}
-                    </p>
-                    <a
-                      href={`/samples/${sample.fileName}`}
-                      download
-                      className="text-[11px] text-teal-700 hover:underline font-mono"
-                    >
-                      Prenesi {sample.fileName}
-                    </a>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSampleOcrTest(sample.fileName)}
-                    className="shrink-0 rounded-lg border border-teal-700 bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
-                  >
-                    Preizkusi OCR
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <form
-          onSubmit={handleManualSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5"
-        >
-          {manualWarnings.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
-              <ul className="space-y-1 text-xs">
-                {manualWarnings.map((w, i) => (
-                  <li key={i}>{w}</li>
                 ))}
-              </ul>
-            </div>
-          )}
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="m_supplier" className="block text-sm font-medium text-slate-700 mb-1">
-                Dobavitelj *
-              </label>
-              <input
-                id="m_supplier"
-                type="text"
-                value={manualForm.supplier_name}
-                onChange={(e) => updateManualField("supplier_name", e.target.value)}
-                placeholder="npr. Telekom Slovenije d.d."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              {manualErrors.supplier_name && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.supplier_name}</p>
-              )}
+            {/* Vzorčni PDF računi za preizkus OCR */}
+            <section className="rounded-[4px] border border-outline-variant bg-surface-container-lowest p-xl flex flex-col gap-md">
+              <div className="flex flex-col gap-xs">
+                <h3 className="text-headline-sm text-on-surface">
+                  Vzorčni PDF računi za takojšen preizkus OCR
+                </h3>
+                <p className="text-body-sm text-on-surface-variant">
+                  Prenesite vzorčni račun ali z enim klikom preizkusite samodejni zajem in razčlenjevanje podatkov.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                {SAMPLE_PDFS.map((sample) => (
+                  <div
+                    key={sample.fileName}
+                    className="flex items-center justify-between gap-md rounded-[4px] border border-outline-variant bg-surface-container-low px-lg py-md"
+                  >
+                    <div className="min-w-0 flex flex-col gap-xs">
+                      <p className="text-title-md text-on-surface truncate">
+                        {sample.label}
+                      </p>
+                      <a
+                        href={`/samples/${sample.fileName}`}
+                        download
+                        className="text-label-md text-on-primary-container underline hover:opacity-80 tabular-nums"
+                      >
+                        Prenesi {sample.fileName}
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSampleOcrTest(sample.fileName)}
+                      className="shrink-0 rounded-[4px] border border-outline-variant bg-surface-container-lowest px-md py-xs text-label-md text-on-surface hover:bg-surface-container transition-colors duration-100"
+                    >
+                      Preizkusi OCR
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleManualSubmit}
+            noValidate
+            className="rounded-[4px] border border-outline-variant bg-surface-container-lowest p-lg md:p-xl flex flex-col gap-xl"
+          >
+            {manualWarnings.length > 0 && (
+              <InlineAlert variant="warning" title="Opozorilo pri zneskih ali datumih">
+                <ul className="space-y-xs">
+                  {manualWarnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </InlineAlert>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_supplier" className="text-label-md text-on-surface">
+                  Dobavitelj *
+                </label>
+                <input
+                  id="m_supplier"
+                  type="text"
+                  value={manualForm.supplier_name}
+                  onChange={(e) => updateManualField("supplier_name", e.target.value)}
+                  placeholder="npr. Telekom Slovenije d.d."
+                  className={inputClass(Boolean(manualErrors.supplier_name))}
+                />
+                {manualErrors.supplier_name && (
+                  <p className="text-body-sm text-error">{manualErrors.supplier_name}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_vat_id" className="text-label-md text-on-surface">
+                  Davčna številka (ID za DDV)
+                </label>
+                <input
+                  id="m_vat_id"
+                  type="text"
+                  value={manualForm.supplier_vat_id}
+                  onChange={(e) => updateManualField("supplier_vat_id", e.target.value)}
+                  placeholder="SI67123457"
+                  className={`${inputClass(Boolean(manualErrors.supplier_vat_id))} tabular-nums`}
+                />
+                {manualErrors.supplier_vat_id && (
+                  <p className="text-body-sm text-error">{manualErrors.supplier_vat_id}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_inv_no" className="text-label-md text-on-surface">
+                  Številka računa *
+                </label>
+                <input
+                  id="m_inv_no"
+                  type="text"
+                  value={manualForm.invoice_number}
+                  onChange={(e) => updateManualField("invoice_number", e.target.value)}
+                  placeholder="2026-00142"
+                  className={`${inputClass(Boolean(manualErrors.invoice_number))} tabular-nums`}
+                />
+                {manualErrors.invoice_number && (
+                  <p className="text-body-sm text-error">{manualErrors.invoice_number}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_currency" className="text-label-md text-on-surface">
+                  Valuta *
+                </label>
+                <input
+                  id="m_currency"
+                  type="text"
+                  maxLength={3}
+                  value={manualForm.currency}
+                  onChange={(e) =>
+                    updateManualField("currency", e.target.value.toUpperCase())
+                  }
+                  className={`${inputClass(Boolean(manualErrors.currency))} tabular-nums`}
+                />
+                {manualErrors.currency && (
+                  <p className="text-body-sm text-error">{manualErrors.currency}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_issue_date" className="text-label-md text-on-surface">
+                  Datum računa *
+                </label>
+                <input
+                  id="m_issue_date"
+                  type="date"
+                  value={manualForm.issue_date}
+                  onChange={(e) => updateManualField("issue_date", e.target.value)}
+                  className={`${inputClass(Boolean(manualErrors.issue_date))} tabular-nums`}
+                />
+                {manualErrors.issue_date && (
+                  <p className="text-body-sm text-error">{manualErrors.issue_date}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_due_date" className="text-label-md text-on-surface">
+                  Datum zapadlosti
+                </label>
+                <input
+                  id="m_due_date"
+                  type="date"
+                  value={manualForm.due_date}
+                  onChange={(e) => updateManualField("due_date", e.target.value)}
+                  className={`${inputClass(Boolean(manualErrors.due_date))} tabular-nums`}
+                />
+                {manualErrors.due_date && (
+                  <p className="text-body-sm text-error">{manualErrors.due_date}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_net" className="text-label-md text-on-surface">
+                  Neto znesek *
+                </label>
+                <input
+                  id="m_net"
+                  type="text"
+                  inputMode="decimal"
+                  value={manualForm.net_amount}
+                  onChange={(e) => updateManualField("net_amount", e.target.value)}
+                  placeholder="100,00"
+                  className={`${inputClass(Boolean(manualErrors.net_amount))} tabular-nums`}
+                />
+                {manualErrors.net_amount && (
+                  <p className="text-body-sm text-error">{manualErrors.net_amount}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_vat_rate" className="text-label-md text-on-surface">
+                  Stopnja DDV (%)
+                </label>
+                <select
+                  id="m_vat_rate"
+                  value={manualForm.vat_rate}
+                  onChange={(e) => updateManualField("vat_rate", e.target.value)}
+                  className={inputClass(Boolean(manualErrors.vat_rate))}
+                >
+                  <option value="22">22 % (splošna stopnja)</option>
+                  <option value="9.5">9,5 % (znižana stopnja)</option>
+                  <option value="5">5 % (posebna znižana)</option>
+                  <option value="0">0 % (oproščeno / obrnjena obveznost)</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_vat_amount" className="text-label-md text-on-surface">
+                  Znesek DDV *
+                </label>
+                <input
+                  id="m_vat_amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={manualForm.vat_amount}
+                  onChange={(e) => updateManualField("vat_amount", e.target.value)}
+                  placeholder="22,00"
+                  className={`${inputClass(Boolean(manualErrors.vat_amount))} tabular-nums`}
+                />
+                {manualErrors.vat_amount && (
+                  <p className="text-body-sm text-error">{manualErrors.vat_amount}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_gross" className="text-label-md text-on-surface">
+                  Bruto znesek *
+                </label>
+                <input
+                  id="m_gross"
+                  type="text"
+                  inputMode="decimal"
+                  value={manualForm.gross_amount}
+                  onChange={(e) => updateManualField("gross_amount", e.target.value)}
+                  placeholder="122,00"
+                  className={`${inputClass(Boolean(manualErrors.gross_amount))} tabular-nums font-semibold`}
+                />
+                {manualErrors.gross_amount && (
+                  <p className="text-body-sm text-error">{manualErrors.gross_amount}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_iban" className="text-label-md text-on-surface">
+                  IBAN
+                </label>
+                <input
+                  id="m_iban"
+                  type="text"
+                  value={manualForm.iban}
+                  onChange={(e) => updateManualField("iban", e.target.value)}
+                  placeholder="SI56029220019481281"
+                  className={`${inputClass(Boolean(manualErrors.iban))} tabular-nums`}
+                />
+                {manualErrors.iban && (
+                  <p className="text-body-sm text-error">{manualErrors.iban}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-xs">
+                <label htmlFor="m_ref" className="text-label-md text-on-surface">
+                  Sklic
+                </label>
+                <input
+                  id="m_ref"
+                  type="text"
+                  value={manualForm.reference}
+                  onChange={(e) => updateManualField("reference", e.target.value)}
+                  placeholder="SI00 2026-00142"
+                  className={`${inputClass()} tabular-nums`}
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="m_vat_id" className="block text-sm font-medium text-slate-700 mb-1">
-                Davčna številka (ID za DDV)
-              </label>
-              <input
-                id="m_vat_id"
-                type="text"
-                value={manualForm.supplier_vat_id}
-                onChange={(e) => updateManualField("supplier_vat_id", e.target.value)}
-                placeholder="SI97954794"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.supplier_vat_id && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.supplier_vat_id}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_inv_no" className="block text-sm font-medium text-slate-700 mb-1">
-                Številka računa *
-              </label>
-              <input
-                id="m_inv_no"
-                type="text"
-                value={manualForm.invoice_number}
-                onChange={(e) => updateManualField("invoice_number", e.target.value)}
-                placeholder="2026-00142"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.invoice_number && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.invoice_number}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_currency" className="block text-sm font-medium text-slate-700 mb-1">
-                Valuta *
-              </label>
-              <input
-                id="m_currency"
-                type="text"
-                maxLength={3}
-                value={manualForm.currency}
-                onChange={(e) => updateManualField("currency", e.target.value.toUpperCase())}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.currency && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.currency}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_issue_date" className="block text-sm font-medium text-slate-700 mb-1">
-                Datum računa *
-              </label>
-              <input
-                id="m_issue_date"
-                type="date"
-                value={manualForm.issue_date}
-                onChange={(e) => updateManualField("issue_date", e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              {manualErrors.issue_date && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.issue_date}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_due_date" className="block text-sm font-medium text-slate-700 mb-1">
-                Datum zapadlosti
-              </label>
-              <input
-                id="m_due_date"
-                type="date"
-                value={manualForm.due_date}
-                onChange={(e) => updateManualField("due_date", e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              {manualErrors.due_date && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.due_date}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_net" className="block text-sm font-medium text-slate-700 mb-1">
-                Neto znesek *
-              </label>
-              <input
-                id="m_net"
-                type="text"
-                inputMode="decimal"
-                value={manualForm.net_amount}
-                onChange={(e) => updateManualField("net_amount", e.target.value)}
-                placeholder="100.00"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.net_amount && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.net_amount}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_vat_rate" className="block text-sm font-medium text-slate-700 mb-1">
-                Stopnja DDV (%)
-              </label>
-              <select
-                id="m_vat_rate"
-                value={manualForm.vat_rate}
-                onChange={(e) => updateManualField("vat_rate", e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            <div className="flex items-center justify-end gap-md pt-lg border-t border-outline-variant">
+              <Link
+                href="/racuni"
+                className="rounded-[4px] border border-outline-variant bg-surface-container-lowest px-lg py-sm text-label-lg text-on-surface hover:bg-surface-container-low transition-colors duration-100"
               >
-                <option value="22">22 % (splošna stopnja)</option>
-                <option value="9.5">9,5 % (znižana stopnja)</option>
-                <option value="5">5 % (posebna znižana)</option>
-                <option value="0">0 % (oproščeno / obrnjena davčna obveznost)</option>
-              </select>
+                Prekliči
+              </Link>
+              <button
+                type="submit"
+                disabled={manualSaving}
+                className="inline-flex items-center gap-sm rounded-[4px] bg-primary px-xl py-sm text-label-lg text-on-primary hover:opacity-95 disabled:opacity-60 transition-opacity duration-100"
+              >
+                {manualSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                Shrani račun
+              </button>
             </div>
-
-            <div>
-              <label htmlFor="m_vat_amount" className="block text-sm font-medium text-slate-700 mb-1">
-                Znesek DDV *
-              </label>
-              <input
-                id="m_vat_amount"
-                type="text"
-                inputMode="decimal"
-                value={manualForm.vat_amount}
-                onChange={(e) => updateManualField("vat_amount", e.target.value)}
-                placeholder="22.00"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.vat_amount && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.vat_amount}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_gross" className="block text-sm font-medium text-slate-700 mb-1">
-                Bruto znesek *
-              </label>
-              <input
-                id="m_gross"
-                type="text"
-                inputMode="decimal"
-                value={manualForm.gross_amount}
-                onChange={(e) => updateManualField("gross_amount", e.target.value)}
-                placeholder="122.00"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.gross_amount && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.gross_amount}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_iban" className="block text-sm font-medium text-slate-700 mb-1">
-                IBAN
-              </label>
-              <input
-                id="m_iban"
-                type="text"
-                value={manualForm.iban}
-                onChange={(e) => updateManualField("iban", e.target.value)}
-                placeholder="SI56020100012345678"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-              {manualErrors.iban && (
-                <p className="mt-1 text-xs text-rose-600">{manualErrors.iban}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="m_ref" className="block text-sm font-medium text-slate-700 mb-1">
-                Sklic
-              </label>
-              <input
-                id="m_ref"
-                type="text"
-                value={manualForm.reference}
-                onChange={(e) => updateManualField("reference", e.target.value)}
-                placeholder="SI00 2026-00142"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
-            <Link
-              href="/racuni"
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Prekliči
-            </Link>
-            <button
-              type="submit"
-              disabled={manualSaving}
-              className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-            >
-              {manualSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Shrani račun
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
+          </form>
+        )}
+      </main>
+    </>
   );
 }
