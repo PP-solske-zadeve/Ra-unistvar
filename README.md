@@ -2,7 +2,7 @@
 
 Avtomatski računi je 'vibecoded' šolski projekt. Naloga projekta je bila da učenec(jaz) sam ustvarim spletno aplikacijo z uporabo umetne inteligence za vnaprej določen problem (Avtomatizacija prejetih računov)
 
-Navodila za uporabo:
+#Navodila za uporabo:
 Obišči stran: https://avtomatski-racuni.vercel.app
 Vpisaj se z priloženim računom ali pa uporabi demo račun
 Odpre se ti na nadzorna plošča kjer lahka pridobiš nujne podatke o trenutnih stanjih že naloženih računov
@@ -11,7 +11,7 @@ V podrbronem pogledu računa lahko ogledaš rezulate OCR-ja in jih po potrebi po
 Nato lahko nadaljuješ v vnos računa, kjer lahko z primerne račune naložiš in avtomatsko obdelaš, ali pa uporabiš testne račune, ki so spodaj navoljo. Račune lahko tudi ročno vneseš če ni pdf ali slika na voljo.
 Na koncu imaš še funkcijo Izvozi CSV, ki potrjene račune razdeli v Excel tabelo.
 
-Orodja uporabljena pri projektu:
+#Orodja uporabljena pri projektu:
 Google Stitch - UI design
 Google Antigravity - Kodiranje aplikacije
 Supabase - Podatki(baze,prijave,datoteke)
